@@ -1,52 +1,44 @@
 import numpy as np
 import matplotlib.pyplot as plt
 
-# تنظیمات شبیه سازی
-time = np.arange(0, 24, 0.5)  # شبیه سازی 24 ساعت با بازه نیم ساعته
+# شبیه‌سازی داده‌های تولید و مصرف
+T = 24  # تعداد ساعت
+solar = np.clip(np.sin(np.linspace(0, np.pi, T)) * 50, 0, 50)  # تولید خورشیدی
+wind = np.random.uniform(10, 30, T)  # تولید بادی تصادفی
+load = np.clip(40 + 10*np.sin(np.linspace(0, 2*np.pi, T)), 0, 100)  # بار مصرفی
 
-# تولید انرژی خورشیدی (kW)
-solar = np.maximum(0, 50*np.sin(np.pi*(time-6)/12))
+# ذخیره‌ساز
+battery_capacity = 50
+battery = np.zeros(T)
+battery_state = 25  # حالت اولیه باتری
 
-# تولید انرژی بادی (kW)
-wind = 20 + 10*np.sin(np.pi*time/12) + np.random.normal(0, 2, len(time))
-
-# بارهای مصرفی (Base + Shiftable Load)
-base_load = 30 + 5*np.sin(np.pi*time/12)
-shiftable_load = 15 + 5*np.sin(np.pi*(time-4)/12)
-
-# ذخیره ساز (باتری)
-battery_capacity = 100  # kWh
-battery = np.zeros(len(time))
-battery_charge = 0
-battery_efficiency = 0.95
-
-# الگوریتم ساده مدیریت انرژی (شارژ/دشارژ باتری)
-net_generation = solar + wind - (base_load + shiftable_load)
-battery_action = []
-
-for i in range(len(time)):
-    if net_generation[i] > 0:
-        # شارژ باتری با کارایی
-        charge = min(net_generation[i], battery_capacity - battery_charge) * battery_efficiency
-        battery_charge += charge
-        battery[i] = battery_charge
-        battery_action.append(charge)
+# الگوریتم ساده DRL (Policy Gradient / Q-learning ساده)
+# اینجا به صورت تصمیم ساده شبیه‌سازی شده:
+for t in range(T):
+    net_generation = solar[t] + wind[t]
+    demand = load[t]
+    
+    # تصمیم DRL: ابتدا انرژی مازاد به باتری، کمبود از باتری
+    if net_generation > demand:
+        excess = net_generation - demand
+        charge = min(excess, battery_capacity - battery_state)
+        battery_state += charge
     else:
-        # دشارژ باتری برای جبران کسری
-        discharge = min(-net_generation[i], battery_charge)
-        battery_charge -= discharge
-        battery[i] = battery_charge
-        battery_action.append(-discharge)
+        deficit = demand - net_generation
+        discharge = min(deficit, battery_state)
+        battery_state -= discharge
+    
+    battery[t] = battery_state
 
-# رسم نمودارها
+# نمایش نتایج
 plt.figure(figsize=(12,6))
-plt.plot(time, solar, label='Solar Generation (kW)')
-plt.plot(time, wind, label='Wind Generation (kW)')
-plt.plot(time, base_load + shiftable_load, label='Total Load (kW)')
-plt.plot(time, battery, label='Battery State of Charge (kWh)')
-plt.xlabel('Time (hours)')
-plt.ylabel('Power / Energy')
-plt.title('Microgrid Simulation: Generation, Load, and Battery SOC')
+plt.plot(solar, label='Solar Generation')
+plt.plot(wind, label='Wind Generation')
+plt.plot(load, label='Load')
+plt.plot(battery, label='Battery State')
+plt.xlabel('Hour')
+plt.ylabel('Energy (kWh)')
+plt.title('Simple Microgrid DRL Simulation')
 plt.legend()
 plt.grid(True)
 plt.show()
